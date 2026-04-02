@@ -1,0 +1,765 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EDM CONVERTER</title>
+<style>
+:root {
+  --bg: #050508;
+  --surface: #0d0d16;
+  --surface2: #12121c;
+  --border: #1c1c2e;
+  --cyan: #00d4ff;
+  --purple: #7b2fff;
+  --pink: #ff2d87;
+  --green: #39ff14;
+  --text: #dde0f0;
+  --text-dim: #50507a;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* Grid background */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(0,212,255,.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0,212,255,.025) 1px, transparent 1px);
+  background-size: 44px 44px;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* Ambient glow blobs */
+body::after {
+  content: '';
+  position: fixed;
+  width: 600px; height: 600px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(123,47,255,.08) 0%, transparent 70%);
+  top: -200px; left: -200px;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.container {
+  position: relative;
+  z-index: 1;
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 48px 20px 80px;
+}
+
+/* ── Header ── */
+.header {
+  text-align: center;
+  margin-bottom: 52px;
+}
+
+.logo {
+  font-size: 2.8rem;
+  font-weight: 900;
+  letter-spacing: -1px;
+  background: linear-gradient(135deg, var(--cyan) 0%, var(--purple) 60%, var(--pink) 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.logo-sub {
+  font-size: 0.78rem;
+  color: var(--text-dim);
+  letter-spacing: 5px;
+  text-transform: uppercase;
+  margin-top: 6px;
+}
+
+/* Visualizer bars */
+.visualizer {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 3px;
+  height: 44px;
+  margin: 22px auto 0;
+}
+
+.vbar {
+  width: 4px;
+  background: linear-gradient(to top, var(--purple), var(--cyan));
+  border-radius: 2px;
+  height: 4px;
+  transition: height .1s;
+}
+
+.visualizer.playing .vbar {
+  animation: vbounce var(--spd) ease-in-out infinite alternate;
+}
+
+@keyframes vbounce {
+  from { height: 4px; }
+  to   { height: var(--h); }
+}
+
+/* ── Card ── */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 28px 32px;
+  margin-bottom: 20px;
+  position: relative;
+  overflow: hidden;
+}
+
+.card::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(0,212,255,.25), transparent);
+}
+
+.card-label {
+  font-size: 0.68rem;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  margin-bottom: 18px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.card-label::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+
+/* ── URL Input ── */
+.url-input {
+  width: 100%;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 15px 18px;
+  color: var(--text);
+  font-size: 0.95rem;
+  outline: none;
+  transition: border-color .2s, box-shadow .2s;
+}
+
+.url-input:focus {
+  border-color: var(--cyan);
+  box-shadow: 0 0 0 3px rgba(0,212,255,.1), 0 0 20px rgba(0,212,255,.15);
+}
+
+.url-input::placeholder { color: var(--text-dim); }
+
+/* ── Genre Grid ── */
+.genre-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
+  gap: 10px;
+}
+
+.genre-card {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px 16px;
+  cursor: pointer;
+  transition: transform .18s, border-color .18s, box-shadow .18s;
+  user-select: none;
+}
+
+.genre-card:hover {
+  transform: translateY(-3px);
+  border-color: rgba(255,255,255,.15);
+}
+
+.genre-card.selected {
+  border-width: 2px;
+  transform: translateY(-2px);
+}
+
+.genre-emoji { font-size: 1.6rem; margin-bottom: 7px; display: block; }
+.genre-name  { font-size: 0.88rem; font-weight: 700; margin-bottom: 3px; }
+.genre-bpm   { font-size: 0.68rem; color: var(--text-dim); margin-bottom: 3px; }
+.genre-desc  { font-size: 0.68rem; color: var(--text-dim); line-height: 1.35; }
+
+/* ── Convert Button ── */
+.convert-btn {
+  width: 100%;
+  padding: 18px;
+  background: linear-gradient(135deg, var(--purple), var(--cyan));
+  border: none;
+  border-radius: 12px;
+  color: #fff;
+  font-size: 1rem;
+  font-weight: 800;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: transform .2s, box-shadow .2s, opacity .2s;
+  position: relative;
+  overflow: hidden;
+}
+
+.convert-btn::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(135deg, transparent 40%, rgba(255,255,255,.12));
+}
+
+.convert-btn:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 32px rgba(123,47,255,.5), 0 0 60px rgba(0,212,255,.2);
+}
+
+.convert-btn:disabled {
+  opacity: .35;
+  cursor: not-allowed;
+}
+
+/* ── Progress ── */
+.progress-section { display: none; }
+.progress-section.active { display: block; }
+
+.steps-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  position: relative;
+  margin-bottom: 28px;
+}
+
+.steps-row::before {
+  content: '';
+  position: absolute;
+  top: 15px; left: 8%; right: 8%;
+  height: 1px;
+  background: var(--border);
+}
+
+.step-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  position: relative;
+  z-index: 1;
+}
+
+.step-dot {
+  width: 30px; height: 30px;
+  border-radius: 50%;
+  background: var(--surface2);
+  border: 2px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.8rem;
+  transition: all .3s;
+}
+
+.step-item.active .step-dot {
+  border-color: var(--cyan);
+  box-shadow: 0 0 14px rgba(0,212,255,.6);
+  animation: steppulse 1.4s infinite;
+}
+
+.step-item.done .step-dot {
+  background: var(--cyan);
+  border-color: var(--cyan);
+  color: #000;
+  font-size: 0.75rem;
+}
+
+@keyframes steppulse {
+  0%,100% { box-shadow: 0 0 8px rgba(0,212,255,.4); }
+  50%      { box-shadow: 0 0 22px rgba(0,212,255,.8); }
+}
+
+.step-lbl {
+  font-size: 0.6rem;
+  color: var(--text-dim);
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  text-align: center;
+}
+
+.step-item.active .step-lbl { color: var(--cyan); }
+
+.prog-track {
+  background: var(--surface2);
+  border-radius: 100px;
+  height: 6px;
+  overflow: hidden;
+  margin-bottom: 14px;
+}
+
+.prog-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--purple), var(--cyan));
+  border-radius: 100px;
+  transition: width .6s cubic-bezier(.4,0,.2,1);
+  width: 0%;
+  position: relative;
+}
+
+.prog-fill::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,.4), transparent);
+  animation: shimmer 1.5s infinite;
+}
+
+@keyframes shimmer {
+  0%   { transform: translateX(-100%); }
+  100% { transform: translateX(200%); }
+}
+
+.prog-msg {
+  font-size: 0.82rem;
+  color: var(--text-dim);
+  text-align: center;
+  min-height: 1.2em;
+}
+
+/* ── Download ── */
+.download-section { display: none; text-align: center; }
+.download-section.active { display: block; }
+
+.done-icon {
+  font-size: 3.5rem;
+  margin-bottom: 14px;
+  display: block;
+  animation: popin .5s cubic-bezier(.175,.885,.32,1.275);
+}
+
+@keyframes popin {
+  0%   { transform: scale(0) rotate(-20deg); opacity: 0; }
+  100% { transform: scale(1) rotate(0deg);   opacity: 1; }
+}
+
+.done-title {
+  font-size: 1.3rem;
+  font-weight: 800;
+  margin-bottom: 6px;
+}
+
+.done-sub {
+  font-size: 0.85rem;
+  color: var(--text-dim);
+  margin-bottom: 28px;
+}
+
+.dl-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 15px 44px;
+  background: transparent;
+  border: 2px solid var(--green);
+  border-radius: 100px;
+  color: var(--green);
+  font-size: 0.9rem;
+  font-weight: 800;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  cursor: pointer;
+  text-decoration: none;
+  transition: all .2s;
+  box-shadow: 0 0 20px rgba(57,255,20,.2);
+}
+
+.dl-btn:hover {
+  background: var(--green);
+  color: #000;
+  box-shadow: 0 0 40px rgba(57,255,20,.5);
+}
+
+.reset-btn {
+  display: block;
+  margin: 18px auto 0;
+  background: none;
+  border: none;
+  color: var(--text-dim);
+  font-size: 0.82rem;
+  cursor: pointer;
+  text-decoration: underline;
+  transition: color .2s;
+}
+
+.reset-btn:hover { color: var(--text); }
+
+/* ── Error ── */
+.error-box {
+  background: rgba(255,60,60,.08);
+  border: 1px solid rgba(255,60,60,.3);
+  border-radius: 12px;
+  padding: 14px 18px;
+  color: #ff7070;
+  font-size: 0.85rem;
+  display: none;
+  margin-bottom: 20px;
+}
+
+.error-box.active { display: block; }
+
+/* ── Knob decoration ── */
+.deck-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+  margin-bottom: 36px;
+  opacity: .35;
+}
+
+.knob {
+  width: 36px; height: 36px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #2a2a3a, #0a0a10);
+  border: 1px solid #2a2a3a;
+  position: relative;
+}
+
+.knob::after {
+  content: '';
+  position: absolute;
+  top: 5px; left: 50%;
+  transform: translateX(-50%);
+  width: 3px; height: 8px;
+  background: var(--cyan);
+  border-radius: 2px;
+}
+
+.led {
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: var(--cyan);
+  box-shadow: 0 0 6px var(--cyan);
+  animation: ledblink 2s infinite;
+}
+
+.led.r { background: var(--pink); box-shadow: 0 0 6px var(--pink); animation-delay: .7s; }
+.led.g { background: var(--green); box-shadow: 0 0 6px var(--green); animation-delay: 1.4s; }
+
+@keyframes ledblink {
+  0%,100% { opacity: 1; }
+  50%      { opacity: .3; }
+}
+</style>
+</head>
+<body>
+
+<div class="container">
+
+  <!-- Header -->
+  <header class="header">
+    <div class="logo">EDM CONVERTER</div>
+    <div class="logo-sub">YouTube → Electronic Dance Music</div>
+    <div class="visualizer" id="viz"></div>
+  </header>
+
+  <!-- Deck decoration -->
+  <div class="deck-row">
+    <div class="led"></div>
+    <div class="knob"></div>
+    <div class="knob"></div>
+    <div class="knob"></div>
+    <div class="led r"></div>
+    <div class="knob"></div>
+    <div class="knob"></div>
+    <div class="knob"></div>
+    <div class="led g"></div>
+  </div>
+
+  <!-- Error -->
+  <div class="error-box" id="error-box"></div>
+
+  <!-- Step 1: URL -->
+  <div class="card">
+    <div class="card-label">Step 01 &nbsp;— YouTube URL</div>
+    <input
+      class="url-input"
+      id="url-input"
+      type="url"
+      placeholder="https://www.youtube.com/watch?v=..."
+      autocomplete="off"
+      spellcheck="false"
+    >
+  </div>
+
+  <!-- Step 2: Genre -->
+  <div class="card">
+    <div class="card-label">Step 02 &nbsp;— ジャンル選択</div>
+    <div class="genre-grid" id="genre-grid"></div>
+  </div>
+
+  <!-- Convert -->
+  <div class="card" style="padding: 20px 32px;">
+    <button class="convert-btn" id="convert-btn" disabled>▶&nbsp;&nbsp;変換スタート</button>
+  </div>
+
+  <!-- Progress -->
+  <div class="card progress-section" id="progress-section">
+    <div class="card-label">変換中</div>
+
+    <div class="steps-row">
+      <div class="step-item" id="s-download">
+        <div class="step-dot">⬇</div>
+        <div class="step-lbl">DL</div>
+      </div>
+      <div class="step-item" id="s-analyze">
+        <div class="step-dot">🎵</div>
+        <div class="step-lbl">BPM解析</div>
+      </div>
+      <div class="step-item" id="s-effects">
+        <div class="step-dot">🎛</div>
+        <div class="step-lbl">エフェクト</div>
+      </div>
+      <div class="step-item" id="s-export">
+        <div class="step-dot">💾</div>
+        <div class="step-lbl">書き出し</div>
+      </div>
+      <div class="step-item" id="s-done">
+        <div class="step-dot">✓</div>
+        <div class="step-lbl">完了</div>
+      </div>
+    </div>
+
+    <div class="prog-track">
+      <div class="prog-fill" id="prog-fill"></div>
+    </div>
+    <div class="prog-msg" id="prog-msg">処理を開始しています...</div>
+  </div>
+
+  <!-- Download -->
+  <div class="card download-section" id="download-section">
+    <span class="done-icon">🎧</span>
+    <div class="done-title">変換完了！</div>
+    <div class="done-sub" id="done-sub">EDMスタイルに変換されたMP3ファイルです</div>
+    <a class="dl-btn" id="dl-btn" href="#" download>⬇&nbsp;&nbsp;MP3をダウンロード</a>
+    <button class="reset-btn" id="reset-btn">もう一曲変換する</button>
+  </div>
+
+</div><!-- /container -->
+
+<script>
+// ── Visualizer ────────────────────────────────────────────────────────────
+const viz = document.getElementById('viz');
+for (let i = 0; i < 36; i++) {
+  const b = document.createElement('div');
+  b.className = 'vbar';
+  b.style.setProperty('--h', (Math.random() * 34 + 6) + 'px');
+  b.style.setProperty('--spd', (Math.random() * .45 + .35) + 's');
+  b.style.animationDelay = (Math.random() * .5) + 's';
+  viz.appendChild(b);
+}
+
+// ── State ─────────────────────────────────────────────────────────────────
+let selectedGenre = null;
+let genres = {};
+
+const STEP_ORDER = ['download', 'analyze', 'effects', 'export', 'done'];
+const STEP_EL    = {
+  download: 's-download',
+  analyze:  's-analyze',
+  effects:  's-effects',
+  export:   's-export',
+  done:     's-done',
+};
+
+// ── Load genres ───────────────────────────────────────────────────────────
+async function loadGenres() {
+  const res = await fetch('/genres');
+  const data = await res.json();
+  genres = data.genres;
+  buildGenreGrid();
+}
+
+function buildGenreGrid() {
+  const grid = document.getElementById('genre-grid');
+  grid.innerHTML = '';
+
+  Object.entries(genres).forEach(([key, g]) => {
+    const color = g.color || '#fff';
+    const card = document.createElement('div');
+    card.className = 'genre-card';
+    card.dataset.key = key;
+    card.innerHTML = `
+      <span class="genre-emoji">${g.emoji || '🎵'}</span>
+      <div class="genre-name" style="color:${color}">${g.name}</div>
+      <div class="genre-bpm">${g.bpm ? g.bpm + ' BPM' : 'AUTO'}</div>
+      <div class="genre-desc">${g.description}</div>
+    `;
+    card.addEventListener('click', () => selectGenre(key, card, color));
+    grid.appendChild(card);
+  });
+}
+
+function selectGenre(key, card, color) {
+  document.querySelectorAll('.genre-card').forEach(c => {
+    c.classList.remove('selected');
+    c.style.borderColor = '';
+    c.style.boxShadow = '';
+  });
+  card.classList.add('selected');
+  card.style.borderColor = color;
+  card.style.boxShadow = `0 0 16px ${color}44`;
+  selectedGenre = key;
+  checkReady();
+}
+
+// ── Validation ────────────────────────────────────────────────────────────
+function checkReady() {
+  const url = document.getElementById('url-input').value.trim();
+  document.getElementById('convert-btn').disabled = !(url && selectedGenre);
+}
+
+document.getElementById('url-input').addEventListener('input', checkReady);
+
+// ── Conversion ────────────────────────────────────────────────────────────
+document.getElementById('convert-btn').addEventListener('click', startConvert);
+
+async function startConvert() {
+  const url = document.getElementById('url-input').value.trim();
+  if (!url || !selectedGenre) return;
+
+  // UI reset
+  document.getElementById('error-box').classList.remove('active');
+  document.getElementById('download-section').classList.remove('active');
+  document.getElementById('progress-section').classList.add('active');
+  document.getElementById('convert-btn').disabled = true;
+  viz.classList.add('playing');
+  resetSteps();
+
+  try {
+    const res = await fetch('/convert', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url, genre: selectedGenre }),
+    });
+
+    if (!res.ok) {
+      const err = await res.json();
+      throw new Error(err.detail || '変換開始に失敗しました');
+    }
+
+    const { job_id } = await res.json();
+
+    const es = new EventSource(`/progress/${job_id}`);
+
+    es.onmessage = (e) => {
+      const data = JSON.parse(e.data);
+      if (data.heartbeat) return;
+
+      if (data.error) {
+        es.close();
+        showError(data.error);
+        viz.classList.remove('playing');
+        document.getElementById('convert-btn').disabled = false;
+        return;
+      }
+
+      updateProgress(data.step, data.percent, data.message);
+
+      if (data.percent === 100) {
+        es.close();
+        const genreName = genres[selectedGenre]?.name || selectedGenre;
+        setTimeout(() => showDownload(job_id, genreName), 600);
+      }
+    };
+
+    es.onerror = () => {
+      es.close();
+      showError('接続エラーが発生しました。ページを再読み込みしてください。');
+      viz.classList.remove('playing');
+      document.getElementById('convert-btn').disabled = false;
+    };
+
+  } catch (err) {
+    showError(err.message);
+    viz.classList.remove('playing');
+    document.getElementById('convert-btn').disabled = false;
+  }
+}
+
+// ── Progress helpers ──────────────────────────────────────────────────────
+function resetSteps() {
+  STEP_ORDER.forEach(s => {
+    const el = document.getElementById(STEP_EL[s]);
+    if (el) el.classList.remove('active', 'done');
+  });
+  document.getElementById('prog-fill').style.width = '0%';
+  document.getElementById('prog-msg').textContent = '処理を開始しています...';
+}
+
+function updateProgress(step, percent, message) {
+  document.getElementById('prog-fill').style.width = percent + '%';
+  document.getElementById('prog-msg').textContent = message || '';
+
+  const idx = STEP_ORDER.indexOf(step);
+  STEP_ORDER.forEach((s, i) => {
+    const el = document.getElementById(STEP_EL[s]);
+    if (!el) return;
+    el.classList.remove('active', 'done');
+    if (i < idx)      el.classList.add('done');
+    else if (i === idx) el.classList.add('active');
+  });
+}
+
+function showError(msg) {
+  document.getElementById('progress-section').classList.remove('active');
+  const box = document.getElementById('error-box');
+  box.textContent = '⚠ ' + msg;
+  box.classList.add('active');
+}
+
+function showDownload(jobId, genreName) {
+  document.getElementById('progress-section').classList.remove('active');
+  document.getElementById('dl-btn').href = `/download/${jobId}`;
+  document.getElementById('done-sub').textContent =
+    `${genreName}スタイルのEDMに変換されました`;
+  document.getElementById('download-section').classList.add('active');
+  viz.classList.remove('playing');
+}
+
+// ── Reset ─────────────────────────────────────────────────────────────────
+document.getElementById('reset-btn').addEventListener('click', () => {
+  document.getElementById('download-section').classList.remove('active');
+  document.getElementById('progress-section').classList.remove('active');
+  document.getElementById('error-box').classList.remove('active');
+  document.getElementById('url-input').value = '';
+  document.querySelectorAll('.genre-card').forEach(c => {
+    c.classList.remove('selected');
+    c.style.borderColor = '';
+    c.style.boxShadow = '';
+  });
+  selectedGenre = null;
+  checkReady();
+});
+
+// ── Init ──────────────────────────────────────────────────────────────────
+loadGenres();
+</script>
+</body>
+</html>
